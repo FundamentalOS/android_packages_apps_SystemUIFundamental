@@ -49,11 +49,8 @@ public class WeatherSmartspaceView extends LinearLayout
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
 
-        // Sit a gap clear of the date text so the weather glyph does not butt against it.
-        setPaddingRelative(
-                getResources().getDimensionPixelSize(
-                        R.dimen.fundamental_smartspace_date_weather_gap), 0, 0, 0);
-
+        // The gap before this chip is owned by the parent DateSmartspaceView (orientation-aware),
+        // so it has no leading padding of its own here.
         mWeatherView = new TextView(context);
         mWeatherView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
         mWeatherView.setSingleLine(true);

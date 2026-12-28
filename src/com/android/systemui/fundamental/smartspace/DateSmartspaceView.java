@@ -7,12 +7,13 @@
  * self-updating ICU date row. It MUST remain a LinearLayout: SmartspaceSection casts the date view
  * to LinearLayout and inserts the weather view as a sibling right after the date text.
  *
- * Layout. The Do Not Disturb glyph, the date and the weather chip share one horizontal line
- * (mRow, with the DnD glyph leftmost, before the date). The next-alarm chip is the outer view's
- * second child, so the keyguard section's orientation decides where it lands: inline after the row
- * when the section lays this view out horizontally (a row below a small clock, room to spare), and
- * on its own line when the section stacks the view vertically beside a large clock (no room for the
- * alarm on the first line).
+ * Layout. The outer view holds up to three children, in order: the date row (mRow -- the Do Not
+ * Disturb glyph, when present, then the date), the weather chip, and the next-alarm chip. The
+ * keyguard section sets the outer orientation: horizontal when the row sits below a small clock
+ * (everything on one line, room to spare) and vertical when it sits beside a large clock (each
+ * child drops onto its own line). The section also drops the whole row below the clock -- instead
+ * of beside it -- whenever it would be too wide to fit there (a next alarm, an active Do Not
+ * Disturb, or a breaking font/display size), so the chips never run past the screen edge.
  */
 package com.android.systemui.fundamental.smartspace;
 
@@ -42,6 +43,7 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
+import com.android.systemui.R;
 import com.android.systemui.plugins.BcSmartspaceDataPlugin;
 import com.android.systemui.plugins.FalsingManager;
 
@@ -64,11 +66,12 @@ public class DateSmartspaceView extends LinearLayout
     // Gap between the row chips (DnD glyph, date, weather) and before the alarm chip.
     private static final float INDICATOR_GAP_DP = 8f;
 
-    /** First line: [DnD] date weather, always laid out horizontally. */
+    /** The date row: [DnD] date, always laid out horizontally. */
     private final LinearLayout mRow;
     private final TextView mDateView;
 
     @Nullable private ImageView mDndView;
+    @Nullable private View mWeatherView;
     @Nullable private TextView mAlarmView;
     @Nullable private BcSmartspaceDataPlugin mDataProvider;
 
@@ -113,9 +116,10 @@ public class DateSmartspaceView extends LinearLayout
         mRow.addView(mDateView,
                 new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
 
-        // mRow is the outer view's first child. SmartspaceSection then "inserts" the weather view
-        // into this view; addView() redirects it into mRow (right after the date). The alarm chip
-        // is added later as the outer view's second child.
+        // mRow is the outer view's first child (the date, with the DnD glyph inserted before it
+        // when zen is on). SmartspaceSection then "inserts" the weather view; addView() keeps it as
+        // our own outer child right after mRow. The alarm chip is added later, likewise as an outer
+        // child, so both can drop onto their own line when the section stacks this view.
         super.addView(mRow,
                 new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
     }
@@ -134,17 +138,19 @@ public class DateSmartspaceView extends LinearLayout
     }
 
     /**
-     * SmartspaceSection appends the weather view to the date view expecting it to sit right after
-     * the date. Redirect anything that is not one of our own structural children (the row itself or
-     * the alarm line) into the horizontal row, so [DnD] date weather stay on a single line.
+     * SmartspaceSection inserts the weather view right after the date, expecting it to sit next to
+     * the date row. Keep it as our own outer child (right after mRow, before the alarm) rather than
+     * nesting it inside the row, so that when the section stacks this view vertically the weather
+     * chip drops onto its own line just like the alarm. Its inter-chip gap is applied here,
+     * orientation-aware, by {@link #applyChipSpacing()}.
      */
     @Override
     public void addView(View child, int index, ViewGroup.LayoutParams params) {
-        if (mRow != null && child != mRow && child != mAlarmView) {
-            LayoutParams lp = new LayoutParams(
-                    LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-            lp.setMarginStart(gapPx()); // gap between the date and the weather chip
-            mRow.addView(child, lp);
+        if (mRow != null && mWeatherView == null && child != mRow && child != mAlarmView) {
+            mWeatherView = child;
+            super.addView(child, index,
+                    new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+            applyChipSpacing();
             return;
         }
         super.addView(child, index, params);
@@ -236,7 +242,7 @@ public class DateSmartspaceView extends LinearLayout
             // Outer view's second child: inline after the row when horizontal, its own line when
             // the section stacks the view vertically.
             super.addView(mAlarmView, lp);
-            applyAlarmSpacing();
+            applyChipSpacing();
         }
         if (image != null) {
             image.setTint(mPrimaryTextColor);
@@ -340,6 +346,12 @@ public class DateSmartspaceView extends LinearLayout
                 getResources().getDisplayMetrics());
     }
 
+    /** The inline lead-in before the weather chip -- a touch wider than the indicator gap. */
+    private int dateWeatherGapPx() {
+        return getResources().getDimensionPixelSize(
+                R.dimen.fundamental_smartspace_date_weather_gap);
+    }
+
     /** Indicator glyphs match the date text height so they sit inline, not oversized. */
     private int indicatorIconPx() {
         return Math.round(mDateView.getTextSize() * 1.15f);
@@ -348,24 +360,30 @@ public class DateSmartspaceView extends LinearLayout
     @Override
     public void setOrientation(int orientation) {
         super.setOrientation(orientation);
-        applyAlarmSpacing();
+        applyChipSpacing();
     }
 
     /**
-     * The section lays this view out horizontally when there is room for everything on one line
-     * (small clock: the alarm sits inline after the row) and vertically beside a large clock (the
-     * alarm drops onto its own line). Give the alarm a leading gap in a row and a small top gap on
-     * its own line.
+     * Space the chips that follow the date row (weather, then alarm). The section lays this view out
+     * horizontally when there is room for everything on one line (below a small clock) and
+     * vertically beside a large clock. Horizontal: each chip gets a leading gap -- a wider
+     * date/weather gap before the weather chip, the indicator gap before the alarm. Vertical: the
+     * chip has dropped onto its own line, so it gets no leading indent and a small top gap instead.
      */
-    private void applyAlarmSpacing() {
-        if (mAlarmView == null || !(mAlarmView.getLayoutParams() instanceof LayoutParams)) {
+    private void applyChipSpacing() {
+        spaceChip(mWeatherView, dateWeatherGapPx());
+        spaceChip(mAlarmView, gapPx());
+    }
+
+    private void spaceChip(@Nullable View chip, int leadingGap) {
+        if (chip == null || !(chip.getLayoutParams() instanceof LayoutParams)) {
             return;
         }
-        LayoutParams lp = (LayoutParams) mAlarmView.getLayoutParams();
+        LayoutParams lp = (LayoutParams) chip.getLayoutParams();
         boolean horizontal = getOrientation() == HORIZONTAL;
-        lp.setMarginStart(horizontal ? gapPx() : 0);
+        lp.setMarginStart(horizontal ? leadingGap : 0);
         lp.topMargin = horizontal ? 0 : gapPx() / 2;
-        mAlarmView.setLayoutParams(lp);
+        chip.setLayoutParams(lp);
     }
 
     @Override
