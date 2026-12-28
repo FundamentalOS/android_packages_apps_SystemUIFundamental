@@ -6,6 +6,7 @@ package com.android.systemui.fundamental;
 
 import com.android.systemui.dagger.GlobalModule;
 import com.android.systemui.dagger.GlobalRootComponent;
+import com.android.wm.shell.dagger.WMComponent;
 
 import javax.inject.Singleton;
 
@@ -20,6 +21,9 @@ public interface FundamentalGlobalRootComponent extends GlobalRootComponent {
     interface Builder extends GlobalRootComponent.Builder {
         FundamentalGlobalRootComponent build();
     }
+
+    @Override
+    WMComponent.Builder getWMComponentBuilder();
 
     @Override
     FundamentalSysUIComponent.Builder getSysUIComponent();

@@ -16,13 +16,13 @@ import android.provider.DocumentsContract
 import android.util.Log
 import androidx.appcompat.content.res.AppCompatResources
 import com.android.internal.logging.UiEventLogger
-import com.android.systemui.Flags
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.res.R
 import com.android.systemui.screencapture.record.domain.interactor.ScreenCaptureRecordFeaturesInteractor
 import com.android.systemui.screenshot.ActionExecutor
 import com.android.systemui.screenshot.ActionIntentCreator
 import com.android.systemui.screenshot.ScreenshotActionsController
+import com.android.systemui.screenshot.ScreenshotActionsController.Companion.BUTTON_UNINITIALIZED
 import com.android.systemui.screenshot.ScreenshotActionsProvider
 import com.android.systemui.screenshot.ScreenshotData
 import com.android.systemui.screenshot.ScreenshotEvent.SCREENSHOT_COPY_TAPPED
@@ -34,6 +34,7 @@ import com.android.systemui.screenshot.ScreenshotEvent.SCREENSHOT_SMART_ACTION_T
 import com.android.systemui.screenshot.ScreenshotNotificationSmartActionsProvider.ScreenshotSmartActionType
 import com.android.systemui.screenshot.ScreenshotSavedResult
 import com.android.systemui.screenshot.ScrollClickCallback
+import com.android.systemui.screenshot.ui.viewmodel.ActionButton
 import com.android.systemui.screenshot.ui.viewmodel.ActionButtonAppearance
 import com.android.systemui.screenshot.ui.viewmodel.PreviewAction
 import dagger.assisted.Assisted
@@ -52,8 +53,7 @@ import kotlinx.coroutines.launch
  * Port of com.google.android.systemui.screenshot.ScreenshotActionsProviderGoogle (Android 17 /
  * CP2A revision) on top of AOSP [com.android.systemui.screenshot.DefaultScreenshotActionsProvider].
  * Stock differences that were followed: the action buttons carry no label (icon + content
- * description only) and every button, smart action chips included, is added with
- * showDuringEntrance = true.
+ * description only).
  *
  * Not ported: the Pixel Screenshots ("Pearl") integration of the stock class (bind to the Pearl
  * action service, hand it the screenshot, stream its suggestion chips, "view in Pixel
@@ -77,7 +77,7 @@ constructor(
     @Assisted val actionExecutor: ActionExecutor,
     @Assisted val actionsCallback: ScreenshotActionsController.ActionsCallback,
 ) : ScreenshotActionsProvider {
-    private var addedScrollChip = false
+    private var scrollButtonId: Int = BUTTON_UNINITIALIZED
     private var onScrollClick: ScrollClickCallback? = null
     private var pendingAction: (suspend (ScreenshotSavedResult) -> Unit)? = null
     private var result: ScreenshotSavedResult? = null
@@ -94,96 +94,98 @@ constructor(
                     actionExecutor.startSharedTransition(
                         actionIntentCreator.createEdit(result.uri),
                         result.user,
-                        true,
                     )
                 }
             }
         )
 
         actionsCallback.provideActionButton(
-            ActionButtonAppearance(
-                AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_share),
-                null,
-                context.resources.getString(R.string.screenshot_share_description),
-            ),
-            showDuringEntrance = true,
-        ) {
-            uiEventLogger.log(SCREENSHOT_SHARE_TAPPED, 0, request.packageNameString)
-            onDeferrableActionTapped { result ->
-                val uri = webUri
-                val shareIntent =
-                    if (uri != null) {
-                        actionIntentCreator.createShareWithText(
-                            result.uri,
-                            extraText = uri.toString(),
-                        )
-                    } else {
-                        actionIntentCreator.createShareWithSubject(result.uri, result.subject)
-                    }
-                actionExecutor.startSharedTransition(shareIntent, result.user, false)
-            }
-        }
-
-        if (screenCaptureRecordFeaturesInteractor.isLargeScreenScreencaptureEnabled) {
-            actionsCallback.provideActionButton(
+            ActionButton(
                 ActionButtonAppearance(
-                    AppCompatResources.getDrawable(context, R.drawable.ic_content_copy),
+                    AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_share),
                     null,
-                    context.resources.getString(R.string.screenshot_copy_description),
-                ),
-                showDuringEntrance = true,
+                    context.resources.getString(R.string.screenshot_share_description),
+                )
             ) {
-                uiEventLogger.log(SCREENSHOT_COPY_TAPPED, 0, request.packageNameString)
+                uiEventLogger.log(SCREENSHOT_SHARE_TAPPED, 0, request.packageNameString)
                 onDeferrableActionTapped { result ->
-                    actionExecutor.copyScreenshotToClipboard(result.uri)
+                    val uri = webUri
+                    val shareIntent =
+                        if (uri != null) {
+                            actionIntentCreator.createShareWithText(
+                                result.uri,
+                                extraText = uri.toString(),
+                            )
+                        } else {
+                            actionIntentCreator.createShareWithSubject(result.uri, result.subject)
+                        }
+                    actionExecutor.startSharedTransition(shareIntent, result.user)
                 }
             }
+        )
+
+        if (screenCaptureRecordFeaturesInteractor.isLargeScreen) {
+            actionsCallback.provideActionButton(
+                ActionButton(
+                    ActionButtonAppearance(
+                        AppCompatResources.getDrawable(context, R.drawable.ic_content_copy),
+                        null,
+                        context.resources.getString(R.string.screenshot_copy_description),
+                    )
+                ) {
+                    uiEventLogger.log(SCREENSHOT_COPY_TAPPED, 0, request.packageNameString)
+                    onDeferrableActionTapped { result ->
+                        actionExecutor.copyScreenshotToClipboard(result.uri)
+                    }
+                }
+            )
         } else {
             // The edit button is intentionally hidden on large-screen devices since the screenshot
             // thumbnail serves the same action.
             actionsCallback.provideActionButton(
-                ActionButtonAppearance(
-                    AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_edit),
-                    null,
-                    context.resources.getString(R.string.screenshot_edit_description),
-                ),
-                showDuringEntrance = true,
-            ) {
-                uiEventLogger.log(SCREENSHOT_EDIT_TAPPED, 0, request.packageNameString)
-                onDeferrableActionTapped { result ->
-                    actionExecutor.startSharedTransition(
-                        actionIntentCreator.createEdit(result.uri),
-                        result.user,
-                        true,
+                ActionButton(
+                    ActionButtonAppearance(
+                        AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_edit),
+                        null,
+                        context.resources.getString(R.string.screenshot_edit_description),
                     )
+                ) {
+                    uiEventLogger.log(SCREENSHOT_EDIT_TAPPED, 0, request.packageNameString)
+                    onDeferrableActionTapped { result ->
+                        actionExecutor.startSharedTransition(
+                            actionIntentCreator.createEdit(result.uri),
+                            result.user,
+                        )
+                    }
                 }
-            }
+            )
         }
 
         // Check if there is an appropriate package to open up the screenshot's directory before
         // showing the open button.
         if (
-            screenCaptureRecordFeaturesInteractor.isLargeScreenScreencaptureEnabled &&
+            screenCaptureRecordFeaturesInteractor.isLargeScreen &&
                 shouldShowOpenButton()
         ) {
             actionsCallback.provideActionButton(
-                ActionButtonAppearance(
-                    context.getDrawable(R.drawable.ic_screen_capture_folder),
-                    null,
-                    context.resources.getString(R.string.screenshot_open_in_folder_description),
-                ),
-                showDuringEntrance = true,
-            ) {
-                uiEventLogger.log(SCREENSHOT_OPEN_TAPPED, 0, request.packageNameString)
-                onDeferrableActionTapped { result ->
-                    val intent = actionIntentCreator.createOpenInFiles(result.uri)
-                    if (intent != null) {
-                        actionExecutor.startSharedTransition(intent, result.user, false)
-                    } else {
-                        Log.e(TAG, "Failed to create Intent for mediaStoreUri: ${result.uri} ")
+                ActionButton(
+                    ActionButtonAppearance(
+                        context.getDrawable(R.drawable.ic_screen_capture_folder),
+                        null,
+                        context.resources.getString(R.string.screenshot_open_in_folder_description),
+                    )
+                ) {
+                    uiEventLogger.log(SCREENSHOT_OPEN_TAPPED, 0, request.packageNameString)
+                    onDeferrableActionTapped { result ->
+                        val intent = actionIntentCreator.createOpenInFiles(result.uri)
+                        if (intent != null) {
+                            actionExecutor.startSharedTransition(intent, result.user)
+                        } else {
+                            Log.e(TAG, "Failed to create Intent for mediaStoreUri: ${result.uri} ")
+                        }
                     }
                 }
-            }
+            )
         }
 
         // Quick share does not need the saved URI, so ask for it right away (short timeout, the
@@ -207,27 +209,26 @@ constructor(
 
     override fun onScrollChipReady(onClick: ScrollClickCallback) {
         onScrollClick = onClick
-        if (!addedScrollChip) {
-            actionsCallback.provideActionButton(
-                ActionButtonAppearance(
-                    AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_scroll),
-                    null,
-                    context.resources.getString(R.string.screenshot_scroll_label),
-                ),
-                showDuringEntrance = true,
-            ) {
-                if (Flags.deleteAfterScrollCapture()) {
+        if (scrollButtonId == BUTTON_UNINITIALIZED) {
+            scrollButtonId = actionsCallback.provideActionButton(
+                ActionButton(
+                    ActionButtonAppearance(
+                        AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_scroll),
+                        null,
+                        context.resources.getString(R.string.screenshot_scroll_label),
+                    )
+                ) {
                     onDeferrableActionTapped { result -> onScrollClick?.invoke(result.uri) }
-                } else {
-                    onScrollClick?.invoke(Uri.EMPTY)
                 }
-            }
-            addedScrollChip = true
+            )
         }
     }
 
-    override fun onScrollChipInvalidated() {
+    override fun onScrollChipInvalidated(remove: Boolean) {
         onScrollClick = null
+        if (remove && scrollButtonId != BUTTON_UNINITIALIZED) {
+            actionsCallback.updateActionButtonVisibility(scrollButtonId, false)
+        }
     }
 
     override fun setCompletedScreenshot(result: ScreenshotSavedResult) {
@@ -272,33 +273,35 @@ constructor(
         }
         val title = action.title ?: return
         actionsCallback.provideActionButton(
-            ActionButtonAppearance(action.getIcon()?.loadDrawable(context), title, title,
-                tint = false),
-            showDuringEntrance = true,
-        ) {
-            uiEventLogger.log(SCREENSHOT_SMART_ACTION_TAPPED, 0, request.packageNameString)
-            onDeferrableActionTapped { result ->
-                actionExecutor.sendPendingIntent(
-                    smartActionsProvider.createSmartActionPendingIntent(
-                        action,
-                        result,
-                        requestIdString,
+            ActionButton(
+                ActionButtonAppearance(action.getIcon()?.loadDrawable(context), title, title,
+                    tint = false)
+            ) {
+                uiEventLogger.log(SCREENSHOT_SMART_ACTION_TAPPED, 0, request.packageNameString)
+                onDeferrableActionTapped { result ->
+                    actionExecutor.sendPendingIntent(
+                        smartActionsProvider.createSmartActionPendingIntent(
+                            action,
+                            result,
+                            requestIdString,
+                        )
                     )
-                )
+                }
             }
-        }
+        )
     }
 
     /** Regular smart action (stock: fires the ASI PendingIntent directly). */
     private fun addSmartActionChip(action: Notification.Action) {
         val title = action.title ?: return
         actionsCallback.provideActionButton(
-            ActionButtonAppearance(action.getIcon()?.loadDrawable(context), title, title,
-                tint = false),
-            showDuringEntrance = true,
-        ) {
-            actionExecutor.sendPendingIntent(action.actionIntent)
-        }
+            ActionButton(
+                ActionButtonAppearance(action.getIcon()?.loadDrawable(context), title, title,
+                    tint = false)
+            ) {
+                actionExecutor.sendPendingIntent(action.actionIntent)
+            }
+        )
     }
 
     private fun onDeferrableActionTapped(onResult: suspend (ScreenshotSavedResult) -> Unit) {

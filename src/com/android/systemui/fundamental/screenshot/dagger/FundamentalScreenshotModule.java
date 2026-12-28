@@ -6,6 +6,7 @@ package com.android.systemui.fundamental.screenshot.dagger;
 
 import com.android.systemui.fundamental.screenshot.FundamentalScreenshotActionsProvider;
 import com.android.systemui.fundamental.screenshot.FundamentalScreenshotSmartActionsModule;
+import com.android.systemui.screencapture.common.DrawableLoaderModule;
 import com.android.systemui.screenshot.ScreenshotActionsProvider;
 
 import dagger.Binds;
@@ -34,6 +35,7 @@ import dagger.Module;
  * contains exactly one binding for each of the three keys.
  */
 @Module(includes = {
+        DrawableLoaderModule.class,
         FundamentalScreenshotSmartActionsModule.class,
         FundamentalScreenshotRevealModule.class,
 })

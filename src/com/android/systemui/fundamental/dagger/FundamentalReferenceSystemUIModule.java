@@ -30,16 +30,18 @@ import com.android.systemui.accessibility.AccessibilityModule;
 import com.android.systemui.accessibility.SystemActionsModule;
 import com.android.systemui.accessibility.data.repository.AccessibilityRepositoryModule;
 import com.android.systemui.actioncorner.ActionCornerModule;
+import com.android.systemui.apps.data.AppsDataModule;
 import com.android.systemui.battery.BatterySaverModule;
+import com.android.systemui.brightness.dialog.dagger.BrightnessDialogModule;
 import com.android.systemui.clipboardoverlay.dagger.ClipboardOverlayOverrideModule;
+import com.android.systemui.communal.dagger.CommunalStartableModule;
 import com.android.systemui.communal.posturing.dagger.PosturingModule;
-import com.android.systemui.contextualcursor.ContextualCursorModule;
+import com.android.systemui.coroutine.CoroutineDumperModule;
 import com.android.systemui.cursorposition.CursorPositionModule;
 import com.android.systemui.dagger.SysUISingleton;
-import com.android.systemui.display.dagger.ReferenceSysUIDisplaySubcomponent;
-import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent;
 import com.android.systemui.display.data.repository.DisplayPhoneModule;
 import com.android.systemui.display.ui.viewmodel.ConnectingDisplayViewModel;
+import com.android.systemui.display.wireless.dagger.WirelessConnectedDisplaysModule;
 import com.android.systemui.dock.DockManager;
 import com.android.systemui.dock.DockManagerImpl;
 import com.android.systemui.doze.DozeHost;
@@ -52,6 +54,7 @@ import com.android.systemui.inputdevice.tutorial.KeyboardTouchpadTutorialModule;
 import com.android.systemui.inputmethod.ImeSwitcherMenuModule;
 import com.android.systemui.keyboard.shortcut.ShortcutHelperModule;
 import com.android.systemui.keyguard.dagger.KeyguardModule;
+import com.android.systemui.keyguard.dagger.StandardLockscreenStartableModule;
 import com.android.systemui.keyguard.ui.view.layout.blueprints.KeyguardBlueprintModule;
 import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule;
 import com.android.systemui.lowlight.dagger.ScreenAwareLightModeMonitorModule;
@@ -65,6 +68,7 @@ import com.android.systemui.plugins.qs.QSFactory;
 import com.android.systemui.power.dagger.PowerModule;
 import com.android.systemui.qs.QSFragmentStartableModule;
 import com.android.systemui.qs.dagger.QSModule;
+import com.android.systemui.qs.pipeline.dagger.QSPipelineStartableModule;
 import com.android.systemui.qs.tileimpl.QSFactoryImpl;
 import com.android.systemui.reardisplay.RearDisplayModule;
 import com.android.systemui.recents.Recents;
@@ -74,6 +78,7 @@ import com.android.systemui.rotationlock.RotationLockModule;
 import com.android.systemui.rotationlock.RotationLockNewModule;
 import com.android.systemui.scene.SceneContainerFrameworkModule;
 import com.android.systemui.screencapture.common.ScreenCaptureModule;
+import com.android.systemui.selectiontoolbar.dagger.SelectionToolbarModule;
 import com.android.systemui.settings.MultiUserUtilsModule;
 import com.android.systemui.settings.UserTracker;
 import com.android.systemui.shade.NotificationShadeWindowControllerImpl;
@@ -100,6 +105,7 @@ import com.android.systemui.statusbar.policy.IndividualSensorPrivacyControllerIm
 import com.android.systemui.statusbar.policy.SensorPrivacyController;
 import com.android.systemui.statusbar.policy.SensorPrivacyControllerImpl;
 import com.android.systemui.statusbar.policy.dagger.SmartRepliesInflationModule;
+import com.android.systemui.statusbar.quickactions.av.data.QuickActionsAvDataModule;
 import com.android.systemui.toast.ToastModule;
 import com.android.systemui.topwindoweffects.dagger.TopLevelWindowEffectsModule;
 import com.android.systemui.touchpad.tutorial.TouchpadTutorialModule;
@@ -140,10 +146,14 @@ import javax.inject.Provider;
         AccessibilityModule.class,
         AccessibilityRepositoryModule.class,
         AospPolicyModule.class,
+        AppsDataModule.class,
         BatterySaverModule.class,
+        BrightnessDialogModule.class,
         CentralSurfacesModule.class,
         ClipboardOverlayOverrideModule.class,
+        CommunalStartableModule.class,
         ConnectingDisplayViewModel.StartableModule.class,
+        CoroutineDumperModule.class,
         ImeSwitcherMenuModule.class,
         DisplayPhoneModule.class,
         EmergencyGestureModule.class,
@@ -162,6 +172,7 @@ import javax.inject.Provider;
         PowerModule.class,
         QSFragmentStartableModule.class,
         QSModule.class,
+        QSPipelineStartableModule.class,
         RearDisplayModule.class,
         RecentsModule.class,
         ReferenceNotificationsModule.class,
@@ -171,9 +182,11 @@ import javax.inject.Provider;
         RotationLockNewModule.class,
         ScreenCaptureModule.class,
         ScreenDecorationsModule.class,
+        SelectionToolbarModule.class,
         StatusBarPhoneModule.class,
         SystemActionsModule.class,
         ShadeModule.class,
+        StandardLockscreenStartableModule.class,
         StartCentralSurfacesModule.class,
         SceneContainerFrameworkModule.class,
         ScreenAwareLightModeMonitorModule.class,
@@ -190,15 +203,10 @@ import javax.inject.Provider;
         ContextualEducationModule.class,
         ActionCornerModule.class,
         CursorPositionModule.class,
-        ContextualCursorModule.class,
-}, subcomponents = {
-        ReferenceSysUIDisplaySubcomponent.class
+        WirelessConnectedDisplaysModule.class,
+        QuickActionsAvDataModule.class,
 })
 public abstract class FundamentalReferenceSystemUIModule {
-
-    @Binds
-    abstract SystemUIDisplaySubcomponent.Factory systemUIDisplaySubcomponentFactory(
-            ReferenceSysUIDisplaySubcomponent.Factory factory);
 
     @SysUISingleton
     @Provides

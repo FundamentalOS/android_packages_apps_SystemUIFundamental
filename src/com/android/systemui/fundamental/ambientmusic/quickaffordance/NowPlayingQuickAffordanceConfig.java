@@ -99,7 +99,7 @@ public final class NowPlayingQuickAffordanceConfig implements KeyguardQuickAffor
 
     @Override
     public Object getPickerScreenState(Continuation continuation) {
-        return new KeyguardQuickAffordanceConfig.PickerScreenState.Default(null);
+        return new KeyguardQuickAffordanceConfig.PickerScreenState.Default();
     }
 
     @Override

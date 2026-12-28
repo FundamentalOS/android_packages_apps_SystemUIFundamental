@@ -87,7 +87,7 @@ public final class CalculatorQuickAffordanceConfig implements KeyguardQuickAffor
     @Override
     public Object getPickerScreenState(Continuation continuation) {
         if (isTargetAvailable()) {
-            return new PickerScreenState.Default(null);
+            return new PickerScreenState.Default();
         }
         return PickerScreenState.UnavailableOnDevice.INSTANCE;
     }

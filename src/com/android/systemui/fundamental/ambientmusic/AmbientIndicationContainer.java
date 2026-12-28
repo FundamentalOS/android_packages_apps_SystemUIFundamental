@@ -54,6 +54,7 @@ import com.android.systemui.fundamental.ambientmusic.shared.ExpandedIndicationDa
 import com.android.systemui.fundamental.ambientmusic.shared.ExtendedIndication;
 import com.android.systemui.graphics.ImageLoader;
 import com.android.systemui.media.NotificationMediaManager;
+import com.android.systemui.media.remedia.data.model.MediaDataUtils;
 import com.android.systemui.monet.ColorScheme;
 import com.android.systemui.plugins.ActivityStarter;
 import com.android.systemui.plugins.FalsingManager;
@@ -389,7 +390,7 @@ public final class AmbientIndicationContainer extends AutoReinflateContainer
             return;
         }
         mMediaPlaybackState = state;
-        if (NotificationMediaManager.isPlayingState(state)) {
+        if (MediaDataUtils.isPlayingState(state)) {
             setAmbientMusic(null, null, null, 0, false, null, null);
         }
     }
