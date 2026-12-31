@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   ~ SPDX-License-Identifier: Apache-2.0
-  ~ Copyright (C) 2026 FundamentalOS
+  ~ Copyright (C) 2026-2027 FundamentalOS
   ~ Shared FundamentalOS SystemUI config resources.
   -->
 <resources>
-    <!-- Whether to request the max refresh rate before biometric auth for a snappier unlock.
-         Default true (correct for the UDFPS Pixel 9); override in the device runtime overlay
-         (vendor/fundamental/overlay) to force off/on per device. -->
-    <bool name="config_request_pre_auth_refresh_rate">true</bool>
+    <!-- Whether to keep the display at its highest refresh rate for as long as the lock screen is
+         visible, so that it is there already when a fingerprint or face unlocks. It costs power
+         all that time. A device can turn it on with an overlay. -->
+    <bool name="config_request_pre_auth_refresh_rate">false</bool>
 </resources>
